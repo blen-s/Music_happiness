@@ -1,0 +1,114 @@
+---
+title: "Music and Happiness"
+format: html
+author: Blen Seyfu
+date: "12 December 2025"
+embed-resources: true
+---
+```{r}
+#| label: setup 
+#| message: false 
+#| warning: false
+library(tidyverse)
+library(readxl)
+library(broom)
+library(gt)
+library(usethis)
+```
+## Problem 5 : Are Billboard #1 Hits Getting Happier or Sadder?
+
+The music industry and our music consumption have changed dramatically over the last 15 years, mostly due to streaming platforms and social media.  Not only has the amount of music we consume likely increased over time, but I anticipate that the kinds of music we listen to, and thus the songs that dominate charts, have changed as well. After at all, music is an expression of the times.
+
+In addition to being a time capsule, music is a reflection of society's collective emotional state.With increasing awareness of mental health issues, particularly following COVID-19 pandemic, I hypothesize that the emotional tone of popular music may reflect these discussions. I was curious how the shift in my playlist during and post COVID lockdown, which affected many people including myself, was reflected in Billboard #1s. Is there a trend towards sad music as mental health issues become more freely discussed? Or, do listeners prefer happier music as an escape?
+
+Therefore, this exploration investigates whether the emotional tone of chart topping songs has shifted during this period. The happiness metric, derived from Spotify's audio analysis^[Spotify's valence metric measures the musical positiveness of a track. Tracks with high valence sound more positive (happy, cheerful, euphoric), while tracks with low valence sound more negative (sad, depressed, angry).
+See:  https://developer.spotify.com/documentation/web-api/reference/get-audio-features] ranges from 0 (sad) to 100 (euphoric). 
+
+Using Billboard data found on TidyTuesday GitHub^[ https://github.com/rfordatascience/tidytuesday/tree/main/data/2025/2025-08-26︎ ], I will explore the data from 2010 to 2024, focusing on early 2010s and early 2020s, to see what the Billboard says about our emotional state.  
+
+**Filter for 2010 onwards**
+```{r}
+billboard1 <- read.csv("billboard.csv")
+billboard_recent <- billboard1 %>%
+  mutate(year = as.numeric(substr(date, 1, 4))) %>% #to identify the years
+  filter(year >= 2010 & year <= 2024)
+```
+
+**Summary statistics of happiness by year**
+```{r}
+happiness_byyear <- billboard_recent %>%
+  group_by(year) %>%
+  summarize(count = n(),
+    avg_happiness = mean(happiness, na.rm = TRUE),
+    min_happiness = min(happiness, na.rm = TRUE),
+    max_happiness = max(happiness, na.rm = TRUE))
+
+happiness_byyear %>%
+  gt() %>%
+  tab_header(title = "Happiness Scores of #1 Songs by Year (2010-2024)") %>%
+  cols_label(year = "Year",
+    count = "Number of songs",
+    avg_happiness = "Average Happiness",
+    min_happiness = "Min",
+    max_happiness = "Max")
+```
+
+### Visualization 1: Happiness Trends Over Time
+
+```{r}
+#| fig-alt: "A line chart showing the average happiness score of Billboard number 1 songs from 2010 to 2024."
+
+ggplot(happiness_byyear, aes(x = year,
+                             y = avg_happiness)) +
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue", size = 3)+
+  labs( title = "Average Happiness of #1 Songs Over Time (2010-2024)",
+    x = "Year",
+    y = "Average Happiness Score (0-100)")+
+  theme_minimal() +
+  scale_x_continuous(breaks = seq(2010, 2024, 2)) #meant to space them by 2 years instead of 5
+```
+
+The graph shows drastic fluctuations in the average happiness of #1 songs from 2010 to 2014. There is a high rating of 69 in 2014. However after that, most high rating hits have been between 46 to 58. There is a decline in average happiness in number one hits after 2015. 
+
+### Visualization 2: Distribution Comparison (Early 2010s vs. early 2020s)
+
+I chose "Happy" by Pharrell Williams since it was one of the decade's most popular #1 songs and may provide us insight into where most tracks fell in the happiness index around the time the song was charting, early 2010s, and later, early 2020s. It is ranked 96 on the happiness index.
+
+```{r}
+billboard_comparison <- billboard_recent %>%
+  mutate(period = case_when(year >= 2010 & year <= 2014 ~ "2010-2014",
+    year >= 2020 & year <= 2024 ~ "2020-2024")) %>%
+  filter(!is.na(period))
+
+happy_song <- billboard_recent %>%
+  filter(song == "Happy")
+```
+
+
+```{r}
+#| fig-alt: "A boxplot comparing the distribution of happiness scores for #1 songs in the early 2010s versus the early 2020s, with Pharrell Williams' 'Happy' highlighted."
+ggplot(billboard_comparison, aes(x = period, 
+                                 y = happiness,
+                                 fill = period)) +
+  geom_boxplot(alpha = 0.7) +
+  geom_jitter(width = 0.2, alpha = 0.3) +
+  annotate(geom = "point",
+           x = 1,
+           y = happy_song$happiness,
+           color = "red") +
+  annotate("text",
+           x = 1.1,
+           y = happy_song$happiness,
+           label = "Happy",
+           hjust = 0,
+           color = "red") +
+  labs(title = "Happiness Score Distribution: Early 2010s vs. Early 2020s",
+    x = "Time Period",
+    y = "Happiness Score (0-100)") +
+  scale_fill_brewer(palette = "Dark2") +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+The graphs and box align with my expectation average happiness was the highest in early 2010s compared to early 2020s. 
